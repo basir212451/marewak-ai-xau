@@ -1,92 +1,115 @@
-
 function generateSignal({
-  structure,
-  fvg,
-  confirmation,
+  daily,
+  m15,
+  m5,
+  origin,
+  retest,
   news
 }) {
-  if (!structure || !fvg || !confirmation || !news) {
+  if (!daily || !m15 || !m5 || !origin || !retest || !news) {
     throw new Error("Data analisis belum lengkap");
   }
 
-  const bias = structure.bias;
-
-  if (!["BULLISH", "BEARISH"].includes(bias)) {
+  // 1. DAILY: menentukan arah utama
+  if (!["BULLISH", "BEARISH"].includes(daily.bias)) {
     return {
       status: "WAIT",
-      reason: "Market belum memiliki arah yang jelas"
+      reason: "Daily belum memiliki arah yang jelas"
     };
   }
 
-  const direction = bias === "BULLISH" ? "LONG" : "SHORT";
-  const requiredFVG = bias;
+  const direction =
+    daily.bias === "BULLISH" ? "LONG" : "SHORT";
 
-  // Cari FVG yang searah dengan bias market
-  const relevantFVG = fvg.gaps?.filter(
-    gap => gap.type === requiredFVG
-  ) || [];
+  const requiredFVG =
+    direction === "LONG" ? "BULLISH" : "BEARISH";
 
-  if (relevantFVG.length === 0) {
+  // 2. M15: validasi wick rejection dan FVG
+  if (m15.candleClosed !== true) {
     return {
       status: "WAIT",
-      reason: "Belum ditemukan FVG yang sesuai arah market"
+      reason: "Menunggu candle M15 ditutup"
     };
   }
 
-  // Wick rejection hanya menjadi peringatan awal
-  if (!confirmation.wickRejection) {
+  if (m15.wickRejection !== true) {
     return {
       status: "WAIT",
-      reason: "Menunggu wick rejection"
+      reason: "Menunggu wick rejection M15"
     };
   }
 
-  // Konfirmasi struktur harus sudah terjadi
-  if (!confirmation.structureBreakConfirmed) {
+  if (
+    !Array.isArray(m15.fvg) ||
+    !m15.fvg.some(gap =>
+      gap.type === requiredFVG &&
+      gap.status !== "FAILED"
+    )
+  ) {
     return {
       status: "WAIT",
-      reason: "Menunggu konfirmasi struktur"
+      reason: "Belum ada FVG M15 yang sesuai arah Daily"
     };
   }
 
-  // Harga tidak boleh masih tertahan pada FVG M5
-  if (confirmation.m5FvgHeld !== false) {
+  // 3. M5: harus memiliki satu origin candle
+  if (origin.status !== "SINGLE_ORIGIN" || !origin.origin) {
     return {
       status: "WAIT",
-      reason: "Menunggu harga lepas dari FVG M5"
+      reason: "Origin candle belum tunggal dan valid"
     };
   }
 
-  if (news.blocked === true) {
+  // 4. M5: menunggu retest origin
+  if (retest.retested !== true) {
     return {
       status: "WAIT",
-      reason: "Sinyal ditahan oleh filter berita"
+      reason: "Menunggu retest origin candle M5"
     };
   }
 
+  // 5. M5: konfirmasi struktur
+  if (m5.structureBreakConfirmed !== true) {
+    return {
+      status: "WAIT",
+      reason: "Menunggu konfirmasi struktur M5"
+    };
+  }
+
+  // Wick rejection hanya aba-aba, bukan konfirmasi akhir
+  if (m5.m5FvgHeld !== false) {
+    return {
+      status: "WAIT",
+      reason: "Menunggu harga tidak lagi tertahan pada FVG M5"
+    };
+  }
+
+  // 6. Filter berita
   if (news.blocked !== false) {
     return {
       status: "WAIT",
-      reason: "Status filter berita belum diketahui"
+      reason: news.blocked === true
+        ? "Sinyal ditahan oleh filter berita"
+        : "Status filter berita belum diketahui"
     };
   }
 
-  const selectedFVG = relevantFVG[relevantFVG.length - 1];
-
   return {
     status: "SETUP_VALID",
+    instrument: "XAUUSD",
     direction,
-    entryType: "LIMIT",
-    entryZone: {
-      low: selectedFVG.low,
-      high: selectedFVG.high,
-      midpoint: selectedFVG.midpoint
+    timeframes: {
+      bias: "1D",
+      confirmation: "15M",
+      execution: "5M"
     },
-    timeframe: "1H",
-    confirmationTimeframe: "M5",
+    entryType: "LIMIT",
+    origin: origin.origin,
+    retestConfirmed: true,
+    structureConfirmed: true,
     riskMode: "MANUAL",
     autoExecution: false,
-    message: "Setup terkonfirmasi. Menunggu harga kembali ke zona entry."
+    message: "Setup valid. Entry LIMIT menunggu harga sesuai zona origin."
   };
 }
 
