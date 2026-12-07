@@ -1,3 +1,4 @@
+
 function generateSignal({
   daily,
   m15,
@@ -24,7 +25,7 @@ function generateSignal({
   const requiredFVG =
     direction === "LONG" ? "BULLISH" : "BEARISH";
 
-  // 2. M15: validasi wick rejection dan FVG
+  // 2. M15: candle harus sudah ditutup
   if (m15.candleClosed !== true) {
     return {
       status: "WAIT",
@@ -32,6 +33,7 @@ function generateSignal({
     };
   }
 
+  // Wick rejection hanya aba-aba
   if (m15.wickRejection !== true) {
     return {
       status: "WAIT",
@@ -39,6 +41,7 @@ function generateSignal({
     };
   }
 
+  // FVG M15 harus sesuai arah Daily
   if (
     !Array.isArray(m15.fvg) ||
     !m15.fvg.some(gap =>
@@ -52,15 +55,18 @@ function generateSignal({
     };
   }
 
-  // 3. M5: harus memiliki satu origin candle
-  if (origin.status !== "SINGLE_ORIGIN" || !origin.origin) {
+  // 3. ORIGIN: hanya satu origin candle
+  if (
+    origin.status !== "SINGLE_ORIGIN" ||
+    !origin.origin
+  ) {
     return {
       status: "WAIT",
       reason: "Origin candle belum tunggal dan valid"
     };
   }
 
-  // 4. M5: menunggu retest origin
+  // 4. RETEST: harga wajib kembali ke zona origin
   if (retest.retested !== true) {
     return {
       status: "WAIT",
@@ -68,23 +74,26 @@ function generateSignal({
     };
   }
 
-  // 5. M5: konfirmasi struktur
-  if (m5.structureBreakConfirmed !== true) {
+  // 5. STRUKTUR M5: harus searah Daily
+  if (
+    m5.structureBreakConfirmed !== true ||
+    m5.structureDirection !== direction
+  ) {
     return {
       status: "WAIT",
-      reason: "Menunggu konfirmasi struktur M5"
+      reason: "Menunggu konfirmasi struktur M5 sesuai arah Daily"
     };
   }
 
-  // Wick rejection hanya aba-aba, bukan konfirmasi akhir
-  if (m5.m5FvgHeld !== false) {
+  // Harga tidak boleh lagi tertahan pada FVG M5
+  if (m5.fvgHeld !== false && m5.m5FvgHeld !== false) {
     return {
       status: "WAIT",
       reason: "Menunggu harga tidak lagi tertahan pada FVG M5"
     };
   }
 
-  // 6. Filter berita
+  // 6. FILTER BERITA
   if (news.blocked !== false) {
     return {
       status: "WAIT",
