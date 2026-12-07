@@ -11,15 +11,14 @@ function validateCandles(candles) {
   }
 
   candles.forEach((candle, index) => {
-    const values = [
-      candle.open,
-      candle.high,
-      candle.low,
-      candle.close
-    ];
-
     if (
-      !values.every(Number.isFinite) ||
+      !candle ||
+      ![
+        candle.open,
+        candle.high,
+        candle.low,
+        candle.close
+      ].every(Number.isFinite) ||
       candle.high < candle.low ||
       candle.high < Math.max(candle.open, candle.close) ||
       candle.low > Math.min(candle.open, candle.close)
@@ -34,16 +33,17 @@ function getCandleBody(candle) {
 }
 
 function getAverageBody(candles) {
-  const bodies = candles.map(getCandleBody);
+  if (candles.length === 0) return 0;
 
-  return bodies.reduce((total, body) => total + body, 0) /
-    bodies.length;
+  return candles.reduce(
+    (total, candle) => total + getCandleBody(candle),
+    0
+  ) / candles.length;
 }
 
 function getCandleDirection(candle) {
   if (candle.close > candle.open) return "BULLISH";
   if (candle.close < candle.open) return "BEARISH";
-
   return "NEUTRAL";
 }
 
@@ -51,15 +51,11 @@ function isImpulse(candle, averageBody) {
   const range = candle.high - candle.low;
   const body = getCandleBody(candle);
 
-  if (range <= 0 || averageBody <= 0) {
-    return false;
-  }
-
-  const bodyRatio = body / range;
+  if (range <= 0 || averageBody <= 0) return false;
 
   return (
     body >= averageBody * ORIGIN_CONFIG.impulseMultiplier &&
-    bodyRatio >= ORIGIN_CONFIG.minimumBodyRatio
+    body / range >= ORIGIN_CONFIG.minimumBodyRatio
   );
 }
 
@@ -73,26 +69,21 @@ function detectOriginCandles(candles, direction) {
   const data = candles.slice(-ORIGIN_CONFIG.lookback);
   const candidates = [];
 
-  for (let i = 1; i < data.length; i++) {
+  for (let i = 5; i < data.length; i++) {
     const impulse = data[i];
     const origin = data[i - 1];
 
-    const averageBody = getAverageBody(
-      data.slice(Math.max(0, i - 5), i)
-    );
-
-    const impulseDirection = getCandleDirection(impulse);
-    const originDirection = getCandleDirection(origin);
+    const averageBody = getAverageBody(data.slice(i - 5, i));
 
     const correctImpulse =
       direction === "LONG"
-        ? impulseDirection === "BULLISH"
-        : impulseDirection === "BEARISH";
+        ? getCandleDirection(impulse) === "BULLISH"
+        : getCandleDirection(impulse) === "BEARISH";
 
     const oppositeOrigin =
       direction === "LONG"
-        ? originDirection === "BEARISH"
-        : originDirection === "BULLISH";
+        ? getCandleDirection(origin) === "BEARISH"
+        : getCandleDirection(origin) === "BULLISH";
 
     if (
       correctImpulse &&
@@ -122,6 +113,7 @@ function detectOriginCandles(candles, direction) {
     return {
       valid: false,
       status: "NO_ORIGIN",
+      origin: null,
       candidates: []
     };
   }
@@ -130,6 +122,7 @@ function detectOriginCandles(candles, direction) {
     return {
       valid: false,
       status: "MULTIPLE_ORIGIN",
+      origin: null,
       candidates
     };
   }
@@ -137,6 +130,7 @@ function detectOriginCandles(candles, direction) {
   return {
     valid: true,
     status: "SINGLE_ORIGIN",
+    origin: candidates[0].origin,
     candidates
   };
 }
