@@ -5,28 +5,31 @@ function validateCandles(candles, timeframe) {
   }
 
   for (const [index, candle] of candles.entries()) {
-    const values = [
-      candle.open,
-      candle.high,
-      candle.low,
-      candle.close
-    ];
-
     if (
-      !values.every(Number.isFinite) ||
+      !candle ||
+      ![
+        candle.open,
+        candle.high,
+        candle.low,
+        candle.close
+      ].every(Number.isFinite) ||
       candle.high < candle.low ||
       candle.high < Math.max(candle.open, candle.close) ||
       candle.low > Math.min(candle.open, candle.close)
     ) {
-      throw new Error(`Candle ${timeframe} tidak valid pada index ${index}`);
+      throw new Error(
+        `Candle ${timeframe} tidak valid pada index ${index}`
+      );
     }
   }
 }
 
 function detectWickRejection(candle, direction) {
   const body = Math.abs(candle.close - candle.open);
-  const upperWick = candle.high - Math.max(candle.open, candle.close);
-  const lowerWick = Math.min(candle.open, candle.close) - candle.low;
+  const upperWick =
+    candle.high - Math.max(candle.open, candle.close);
+  const lowerWick =
+    Math.min(candle.open, candle.close) - candle.low;
 
   const minimumBody = Math.max(body, 0.0000001);
 
@@ -64,20 +67,30 @@ function detectFVGConfirmation(candles, direction) {
 function checkM15Confirmation(candles, direction) {
   validateCandles(candles, "M15");
 
+  if (!["LONG", "SHORT"].includes(direction)) {
+    throw new Error("Direction M15 tidak valid");
+  }
+
   const latest = candles[candles.length - 1];
 
-  const wickRejection = detectWickRejection(latest, direction);
-  const fvgConfirmed = detectFVGConfirmation(candles, direction);
+  const wickRejection =
+    detectWickRejection(latest, direction);
+
+  const fvgConfirmed =
+    detectFVGConfirmation(candles, direction);
+
+  const candleClosed = latest.closed === true;
 
   return {
     timeframe: "15M",
+    direction,
     wickRejection,
     fvgConfirmed,
-    candleClosed: latest.closed === true,
+    candleClosed,
     confirmed:
       wickRejection &&
       fvgConfirmed &&
-      latest.closed === true
+      candleClosed
   };
 }
 
@@ -87,20 +100,37 @@ function checkM5Confirmation(data) {
   }
 
   const {
+    direction,
     structureBreakConfirmed,
+    structureDirection,
     fvgHeld,
     retestedOrigin
   } = data;
 
+  if (!["LONG", "SHORT"].includes(direction)) {
+    throw new Error("Direction M5 tidak valid");
+  }
+
+  const correctStructure =
+    structureDirection === direction;
+
+  const structureConfirmed =
+    structureBreakConfirmed === true &&
+    correctStructure;
+
+  const confirmed =
+    structureConfirmed &&
+    fvgHeld === false &&
+    retestedOrigin === true;
+
   return {
     timeframe: "5M",
-    structureBreakConfirmed: structureBreakConfirmed === true,
+    direction,
+    structureBreakConfirmed: structureConfirmed,
+    structureDirection: structureDirection || "UNKNOWN",
     fvgHeld: fvgHeld === true,
     retestedOrigin: retestedOrigin === true,
-    confirmed:
-      structureBreakConfirmed === true &&
-      fvgHeld === false &&
-      retestedOrigin === true
+    confirmed
   };
 }
 
