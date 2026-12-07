@@ -1,7 +1,9 @@
 
 function calculateTrend(candles) {
   if (!Array.isArray(candles) || candles.length < 10) {
-    throw new Error("Minimal 10 candle diperlukan untuk analisis trend");
+    throw new Error(
+      "Minimal 10 candle diperlukan untuk analisis trend"
+    );
   }
 
   const recent = candles.slice(-5);
@@ -36,11 +38,12 @@ function analyzeMarket(marketData) {
     !Array.isArray(m15) ||
     !Array.isArray(m5)
   ) {
-    throw new Error("Data Daily, M15, dan M5 wajib tersedia");
+    throw new Error(
+      "Data Daily, M15, dan M5 wajib tersedia"
+    );
   }
 
   const dailyBias = calculateTrend(daily);
-
   const m15Trend = calculateTrend(m15);
   const m5Trend = calculateTrend(m5);
 
@@ -55,6 +58,20 @@ function analyzeMarket(marketData) {
   } else if (dailyBias === "BEARISH") {
     direction = "SHORT";
   }
+
+  const m15Aligned =
+    direction === "LONG"
+      ? m15Trend === "BULLISH"
+      : direction === "SHORT"
+        ? m15Trend === "BEARISH"
+        : false;
+
+  const m5Aligned =
+    direction === "LONG"
+      ? m5Trend === "BULLISH"
+      : direction === "SHORT"
+        ? m5Trend === "BEARISH"
+        : false;
 
   return {
     instrument: "XAUUSD",
@@ -72,12 +89,14 @@ function analyzeMarket(marketData) {
 
     m15: {
       trend: m15Trend,
+      alignedWithDaily: m15Aligned,
       latestPrice: latestM15.close,
       candleClosed: latestM15.closed === true
     },
 
     m5: {
       trend: m5Trend,
+      alignedWithDaily: m5Aligned,
       latestPrice: latestM5.close,
       candleClosed: latestM5.closed === true
     },
@@ -88,7 +107,7 @@ function analyzeMarket(marketData) {
 
     note: direction === "WAIT"
       ? "Menunggu bias Daily yang lebih jelas"
-      : "Bias Daily terbaca. Menunggu konfirmasi M15 dan setup M5."
+      : "Bias Daily terbaca. Menunggu konfirmasi wick rejection dan FVG M15, kemudian setup struktur M5."
   };
 }
 
