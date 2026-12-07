@@ -1,11 +1,15 @@
 
-function detectStructure(candles, lookback = 2) {
+function detectStructure(candles, lookback = 2, timeframe = "5M") {
   if (!Array.isArray(candles) || candles.length < 10) {
     throw new Error("Minimal 10 candle diperlukan");
   }
 
   if (!Number.isInteger(lookback) || lookback < 1) {
     throw new Error("Lookback tidak valid");
+  }
+
+  if (!["1D", "15M", "5M"].includes(timeframe)) {
+    throw new Error("Timeframe tidak didukung");
   }
 
   for (const c of candles) {
@@ -23,12 +27,7 @@ function detectStructure(candles, lookback = 2) {
   const highs = [];
   const lows = [];
 
-  // Mencari swing high dan swing low
-  for (
-    let i = lookback;
-    i < candles.length - lookback;
-    i++
-  ) {
+  for (let i = lookback; i < candles.length - lookback; i++) {
     const current = candles[i];
     let isHigh = true;
     let isLow = true;
@@ -45,13 +44,8 @@ function detectStructure(candles, lookback = 2) {
       ) isLow = false;
     }
 
-    if (isHigh) {
-      highs.push({ index: i, price: current.high });
-    }
-
-    if (isLow) {
-      lows.push({ index: i, price: current.low });
-    }
+    if (isHigh) highs.push({ index: i, price: current.high });
+    if (isLow) lows.push({ index: i, price: current.low });
   }
 
   const lastHigh = highs.at(-1) || null;
@@ -71,9 +65,8 @@ function detectStructure(candles, lookback = 2) {
     const lowerLow = lastLow.price < previousLow.price;
 
     if (higherHigh && higherLow) bias = "BULLISH";
-    if (lowerHigh && lowerLow) bias = "BEARISH";
+    else if (lowerHigh && lowerLow) bias = "BEARISH";
 
-    // Konfirmasi break berdasarkan penutupan candle
     if (price > lastHigh.price) {
       event = bias === "BEARISH" ? "BULLISH_CHOCH" : "BULLISH_BOS";
     } else if (price < lastLow.price) {
@@ -82,7 +75,7 @@ function detectStructure(candles, lookback = 2) {
   }
 
   return {
-    timeframe: "1H",
+    timeframe,
     bias,
     event,
     currentPrice: price,
