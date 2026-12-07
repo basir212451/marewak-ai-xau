@@ -5,7 +5,7 @@ function calculateRisk({
   entry,
   stopLoss,
   takeProfit,
-  contractSize = 100
+  contractSize
 }) {
   const values = [
     balance,
@@ -32,12 +32,14 @@ function calculateRisk({
     throw new Error("Parameter risiko tidak valid");
   }
 
-  const direction =
-    takeProfit > entry ? "LONG" :
-    takeProfit < entry ? "SHORT" : null;
+  let direction;
 
-  if (!direction) {
-    throw new Error("Arah trading tidak valid");
+  if (takeProfit > entry) {
+    direction = "LONG";
+  } else if (takeProfit < entry) {
+    direction = "SHORT";
+  } else {
+    throw new Error("Target profit tidak menentukan arah");
   }
 
   if (
@@ -50,26 +52,32 @@ function calculateRisk({
   const stopDistance = Math.abs(entry - stopLoss);
   const targetDistance = Math.abs(takeProfit - entry);
 
-  const riskAmount = balance * (riskPercent / 100);
+  const riskAmount = balance * riskPercent / 100;
 
-  const lotSize = riskAmount /
-    (stopDistance * contractSize);
+  const lotSize =
+    riskAmount / (stopDistance * contractSize);
 
   const rewardAmount =
     lotSize * targetDistance * contractSize;
 
-  const riskReward =
-    targetDistance / stopDistance;
+  const riskReward = targetDistance / stopDistance;
 
   return {
+    instrument: "XAUUSD",
     direction,
+    balance,
+    riskPercent,
     riskAmount,
     rewardAmount,
+    entry,
+    stopLoss,
+    takeProfit,
     stopDistance,
     targetDistance,
+    contractSize,
     lotSize,
     riskReward,
-    riskPercent
+    autoTrading: false
   };
 }
 
