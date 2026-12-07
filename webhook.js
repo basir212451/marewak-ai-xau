@@ -1,8 +1,13 @@
 
 const express = require("express");
-const { analyzeMarket } = require("./analysis");
-
 const router = express.Router();
+
+const { processMarketData } = require("./market");
+const { analyzeMarket } = require("./analysis");
+const { evaluateSetup } = require("./strategy");
+const { detectOriginCandles } = require("./origin");
+const { checkM15Confirmation } = require("./confirmation");
+const { checkRetest } = require("./retest");
 
 let latestAnalysis = null;
 
@@ -10,37 +15,31 @@ router.post("/tradingview", (req, res) => {
   try {
     const secret = process.env.TRADINGVIEW_WEBHOOK_SECRET;
 
-    if (!secret) {
-      return res.status(503).json({
-        success: false,
-        error: "Webhook secret belum dikonfigurasi"
-      });
-    }
-
-    if (req.body.secret !== secret) {
+    if (!secret || req.body.secret !== secret) {
       return res.status(401).json({
         success: false,
-        error: "Unauthorized"
+        error: "Webhook tidak terotorisasi"
       });
     }
 
-    const result = analyzeMarket(req.body.candles);
+    const market = processMarketData(req.body);
+
+    const analysis = analyzeMarket(market);
 
     latestAnalysis = {
       receivedAt: new Date().toISOString(),
-      analysis: result
+      market,
+      analysis
     };
 
-    console.log("TradingView data received");
-
-    res.json({
+    return res.json({
       success: true,
-      message: "Market data received",
-      analysis: result
+      status: "DATA_RECEIVED",
+      analysis
     });
 
   } catch (error) {
-    res.status(400).json({
+    return res.status(400).json({
       success: false,
       error: error.message
     });
