@@ -18,6 +18,12 @@ function validateCandles(candles, timeframe) {
   }
 
   const normalized = candles.map((c, index) => {
+    if (!c || typeof c !== "object") {
+      throw new Error(
+        `Candle ${timeframe} tidak valid pada index ${index}`
+      );
+    }
+
     const values = [
       c.open,
       c.high,
@@ -37,17 +43,25 @@ function validateCandles(candles, timeframe) {
     }
 
     if (
-      c.timestamp !== undefined &&
-      c.timestamp !== null &&
-      !Number.isFinite(c.timestamp)
+      !Number.isFinite(c.timestamp) ||
+      c.timestamp <= 0
     ) {
       throw new Error(
-        `Timestamp ${timeframe} tidak valid pada index ${index}`
+        `Timestamp ${timeframe} wajib valid pada index ${index}`
+      );
+    }
+
+    if (
+      index > 0 &&
+      c.timestamp <= candles[index - 1].timestamp
+    ) {
+      throw new Error(
+        `Urutan timestamp ${timeframe} tidak valid`
       );
     }
 
     return {
-      timestamp: c.timestamp ?? null,
+      timestamp: c.timestamp,
       open: c.open,
       high: c.high,
       low: c.low,
@@ -104,6 +118,12 @@ function processMarketData(payload) {
       m5: m5.length
     },
 
+    latestTimestamps: {
+      daily: daily[daily.length - 1].timestamp,
+      m15: m15[m15.length - 1].timestamp,
+      m5: m5[m5.length - 1].timestamp
+    },
+
     status: "DATA_READY"
   };
 }
@@ -113,4 +133,3 @@ module.exports = {
   validateCandles,
   processMarketData
 };
-
