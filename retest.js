@@ -30,15 +30,20 @@ function checkRetest({
     throw new Error("Tolerance tidak valid");
   }
 
-  const latest = candles[candles.length - 1];
-
-  if (
-    !Number.isFinite(latest.high) ||
-    !Number.isFinite(latest.low) ||
-    latest.high < latest.low
-  ) {
-    throw new Error("Candle retest tidak valid");
+  for (const candle of candles) {
+    if (
+      !candle ||
+      ![candle.open, candle.high, candle.low, candle.close]
+        .every(Number.isFinite) ||
+      candle.high < candle.low ||
+      candle.high < Math.max(candle.open, candle.close) ||
+      candle.low > Math.min(candle.open, candle.close)
+    ) {
+      throw new Error("Data candle retest tidak valid");
+    }
   }
+
+  const latest = candles[candles.length - 1];
 
   const zoneHigh = origin.high + tolerance;
   const zoneLow = origin.low - tolerance;
@@ -52,6 +57,11 @@ function checkRetest({
     originZone: {
       high: origin.high,
       low: origin.low
+    },
+    latestPrice: latest.close,
+    retestPriceRange: {
+      high: latest.high,
+      low: latest.low
     },
     retested: touched,
     status: touched ? "ORIGIN_RETESTED" : "WAITING_RETEST",
