@@ -1,0 +1,137 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAREWAK AI - XAU Edition</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #090d16;
+      color: #e8edf7;
+      font-family: Arial, sans-serif;
+    }
+    header {
+      padding: 22px;
+      border-bottom: 1px solid #202a3b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { font-size: 20px; font-weight: bold; }
+    .brand span { color: #d8aa55; }
+    .status { color: #42d392; font-size: 12px; }
+    main { padding: 22px; max-width: 1100px; margin: auto; }
+    .subtitle { color: #8793a8; font-size: 13px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 15px;
+      margin-top: 24px;
+    }
+    .card {
+      background: #111a29;
+      border: 1px solid #26344a;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .label { color: #8793a8; font-size: 12px; }
+    .value { font-size: 23px; margin-top: 12px; font-weight: bold; }
+    .gold { color: #d8aa55; }
+    .panel { margin-top: 20px; }
+    .muted { color: #8793a8; font-size: 13px; line-height: 1.7; }
+    button {
+      background: #d8aa55;
+      border: 0;
+      padding: 12px 20px;
+      border-radius: 7px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    footer {
+      padding: 25px;
+      text-align: center;
+      color: #65738a;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">MAREWAK <span>AI</span></div>
+    <div class="status" id="connection">● CONNECTING</div>
+  </header>
+
+  <main>
+    <h2>XAU Trading Analyst</h2>
+    <p class="subtitle">MAREWAK AI — Gold Market Analysis System</p>
+
+    <section class="grid">
+      <div class="card">
+        <div class="label">INSTRUMENT</div>
+        <div class="value gold">XAUUSD</div>
+      </div>
+      <div class="card">
+        <div class="label">TIMEFRAME</div>
+        <div class="value">1H</div>
+      </div>
+      <div class="card">
+        <div class="label">SYSTEM STATUS</div>
+        <div class="value" id="system">CHECKING</div>
+      </div>
+      <div class="card">
+        <div class="label">TRADING MODE</div>
+        <div class="value">SIGNAL</div>
+      </div>
+    </section>
+
+    <section class="card panel">
+      <h3>Market Analysis</h3>
+      <p class="muted">
+        Analisis XAUUSD akan ditampilkan di sini setelah
+        koneksi data TradingView dan analysis engine selesai dibuat.
+      </p>
+      <div class="label">MARKET PRICE</div>
+      <div class="value gold">WAITING FOR DATA</div>
+    </section>
+
+    <section class="card panel">
+      <h3>Signal Center</h3>
+      <p class="muted">
+        Belum ada sinyal. Sistem sedang menunggu konfigurasi
+        analisis market.
+      </p>
+    </section>
+
+    <button onclick="checkStatus()">CHECK SYSTEM</button>
+  </main>
+
+  <footer>MAREWAK AI XAU EDITION © 2026</footer>
+
+  <script>
+    async function checkStatus() {
+      const connection = document.getElementById("connection");
+      const system = document.getElementById("system");
+
+      try {
+        const response = await fetch("/status");
+        if (!response.ok) throw new Error("Server error");
+
+        const data = await response.json();
+        connection.textContent = "● CONNECTED";
+        system.textContent = data.status;
+        system.style.color = "#42d392";
+      } catch (error) {
+        connection.textContent = "● DISCONNECTED";
+        system.textContent = "OFFLINE";
+        system.style.color = "#ff6868";
+      }
+    }
+
+    checkStatus();
+  </script>
+</body>
+</html>
