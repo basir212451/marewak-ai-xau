@@ -13,15 +13,14 @@ function validateTimeframeCandles(candles, timeframe) {
   }
 
   for (const [index, candle] of candles.entries()) {
-    const values = [
-      candle.open,
-      candle.high,
-      candle.low,
-      candle.close
-    ];
-
     if (
-      !values.every(Number.isFinite) ||
+      !candle ||
+      ![
+        candle.open,
+        candle.high,
+        candle.low,
+        candle.close
+      ].every(Number.isFinite) ||
       candle.high < candle.low ||
       candle.high < Math.max(candle.open, candle.close) ||
       candle.low > Math.min(candle.open, candle.close)
@@ -30,9 +29,63 @@ function validateTimeframeCandles(candles, timeframe) {
         `Candle ${timeframe} tidak valid pada index ${index}`
       );
     }
+
+    if (
+      candle.timestamp !== undefined &&
+      !Number.isFinite(candle.timestamp)
+    ) {
+      throw new Error(
+        `Timestamp ${timeframe} tidak valid pada index ${index}`
+      );
+    }
   }
 
   return candles.slice(-500);
+}
+
+function getLatestTimestamp(candles) {
+  const latest = candles[candles.length - 1];
+
+  return Number.isFinite(latest.timestamp)
+    ? latest.timestamp
+    : null;
+}
+
+function checkSynchronization(daily, m15, m5) {
+  const dailyTime = getLatestTimestamp(daily);
+  const m15Time = getLatestTimestamp(m15);
+  const m5Time = getLatestTimestamp(m5);
+
+  // Jika timestamp tidak tersedia, sinkronisasi
+  // tidak boleh dianggap sudah terverifikasi.
+  if (
+    dailyTime === null ||
+    m15Time === null ||
+    m5Time === null
+  ) {
+    return {
+      synchronized: false,
+      verified: false,
+      reason: "Timestamp belum tersedia pada semua timeframe"
+    };
+  }
+
+  const synchronized =
+    dailyTime >= m15Time &&
+    m15Time >= m5Time;
+
+  return {
+    synchronized,
+    verified: true,
+    timestamps: {
+      daily: dailyTime,
+      m15: m15Time,
+      m5: m5Time
+    },
+    reason: synchronized
+      ? "Urutan timestamp timeframe valid"
+      : "Urutan timestamp timeframe tidak sesuai"
+  };
 }
 
 function processTimeframes(data) {
@@ -54,6 +107,9 @@ function processTimeframes(data) {
     data.m5,
     TIMEFRAMES.execution
   );
+
+  const synchronization =
+    checkSynchronization(daily, m15, m5);
 
   return {
     instrument: "XAUUSD",
@@ -78,13 +134,17 @@ function processTimeframes(data) {
       }
     },
 
-    synchronized: true,
-    status: "DATA_READY"
+    synchronization,
+    synchronized: synchronization.synchronized,
+    status: synchronization.synchronized
+      ? "DATA_READY"
+      : "SYNC_NOT_VERIFIED"
   };
 }
 
 module.exports = {
   TIMEFRAMES,
   validateTimeframeCandles,
+  checkSynchronization,
   processTimeframes
 };
