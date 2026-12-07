@@ -1,25 +1,7 @@
 
-function analyzeMarket(candles) {
+function calculateTrend(candles) {
   if (!Array.isArray(candles) || candles.length < 10) {
-    throw new Error("Minimal 10 candle diperlukan");
-  }
-
-  for (const candle of candles) {
-    const values = [
-      candle.open,
-      candle.high,
-      candle.low,
-      candle.close
-    ];
-
-    if (
-      values.some(v => typeof v !== "number" || !Number.isFinite(v)) ||
-      candle.high < candle.low ||
-      candle.high < Math.max(candle.open, candle.close) ||
-      candle.low > Math.min(candle.open, candle.close)
-    ) {
-      throw new Error("Format candle OHLC tidak valid");
-    }
+    throw new Error("Minimal 10 candle diperlukan untuk analisis trend");
   }
 
   const recent = candles.slice(-5);
@@ -31,56 +13,86 @@ function analyzeMarket(candles) {
   const previousAverage =
     previous.reduce((sum, c) => sum + c.close, 0) / previous.length;
 
-  let bias = "NEUTRAL";
-
   if (recentAverage > previousAverage) {
-    bias = "BULLISH";
-  } else if (recentAverage < previousAverage) {
-    bias = "BEARISH";
+    return "BULLISH";
   }
 
-  // Deteksi Fair Value Gap tiga candle
-  const fvg = [];
-
-  for (let i = 2; i < candles.length; i++) {
-    const first = candles[i - 2];
-    const third = candles[i];
-
-    // Bullish FVG
-    if (first.high < third.low) {
-      fvg.push({
-        type: "BULLISH",
-        low: first.high,
-        high: third.low,
-        index: i
-      });
-    }
-
-    // Bearish FVG
-    if (first.low > third.high) {
-      fvg.push({
-        type: "BEARISH",
-        low: third.high,
-        high: first.low,
-        index: i
-      });
-    }
+  if (recentAverage < previousAverage) {
+    return "BEARISH";
   }
 
-  const latestFVG = fvg.length
-    ? fvg[fvg.length - 1]
-    : null;
+  return "NEUTRAL";
+}
+
+function analyzeMarket(marketData) {
+  if (!marketData || typeof marketData !== "object") {
+    throw new Error("Data market tidak tersedia");
+  }
+
+  const { daily, m15, m5 } = marketData;
+
+  if (
+    !Array.isArray(daily) ||
+    !Array.isArray(m15) ||
+    !Array.isArray(m5)
+  ) {
+    throw new Error("Data Daily, M15, dan M5 wajib tersedia");
+  }
+
+  const dailyBias = calculateTrend(daily);
+
+  const m15Trend = calculateTrend(m15);
+  const m5Trend = calculateTrend(m5);
+
+  const latestDaily = daily[daily.length - 1];
+  const latestM15 = m15[m15.length - 1];
+  const latestM5 = m5[m5.length - 1];
+
+  let direction = "WAIT";
+
+  if (dailyBias === "BULLISH") {
+    direction = "LONG";
+  } else if (dailyBias === "BEARISH") {
+    direction = "SHORT";
+  }
 
   return {
     instrument: "XAUUSD",
-    timeframe: "1H",
-    bias,
-    latestPrice: candles[candles.length - 1].close,
-    fvg: latestFVG,
-    detectedFVG: fvg.length,
+
+    timeframes: {
+      bias: "1D",
+      confirmation: "15M",
+      execution: "5M"
+    },
+
+    daily: {
+      bias: dailyBias,
+      latestPrice: latestDaily.close
+    },
+
+    m15: {
+      trend: m15Trend,
+      latestPrice: latestM15.close,
+      candleClosed: latestM15.closed === true
+    },
+
+    m5: {
+      trend: m5Trend,
+      latestPrice: latestM5.close,
+      candleClosed: latestM5.closed === true
+    },
+
+    direction,
+
     signal: "WAITING_CONFIRMATION",
-    note: "Bias dan FVG bukan sinyal entry otomatis."
+
+    note: direction === "WAIT"
+      ? "Menunggu bias Daily yang lebih jelas"
+      : "Bias Daily terbaca. Menunggu konfirmasi M15 dan setup M5."
   };
 }
 
-module.exports = { analyzeMarket };
+module.exports = {
+  calculateTrend,
+  analyzeMarket
+};
